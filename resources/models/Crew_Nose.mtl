@@ -1,0 +1,12 @@
+# Blender 5.1.0 MTL File: 'Crew Dragon.blend'
+# www.blender.org
+
+newmtl White
+Ns 112.976379
+Ka 0.038191 0.038191 0.038191
+Ks 0.225821 0.225821 0.225821
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 3
+map_Kd Crew_Nose_Atlas.png

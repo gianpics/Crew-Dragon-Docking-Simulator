@@ -1,0 +1,337 @@
+<!doctype html>
+<!-- Crew Dragon Docking Simulator 
+    
+      Gianpiero Tovo              -->
+<html>
+  <head>
+      <meta charset="utf-8">
+      <!-- Reloading page without using cache -->
+      <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🛰️</text></svg>">
+      <meta http-equiv="Pragma" content="no-cache">
+      <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+      <style>
+        .simulation-container {
+          position: relative;
+          width: 100vw;
+          height: 100vh;
+          height: 100dvh; /* avoid controls being covered by toolbars */
+        }
+        #myCanvas {
+          position: absolute;
+          top: 0;
+          left: 0;
+          z-index: 1;
+          touch-action: none;
+        }
+        #hudCanvas {
+          position: absolute;
+          top: 0;
+          left: 0;
+          z-index: 2;
+          pointer-events: none;
+        }
+        /* Touch controls for touchscreen devices */
+        .touch-controls {
+          position: absolute;
+          inset: 0;
+          z-index: 3;
+          display: none;
+          pointer-events: none;
+        }
+        @media (hover: none) and (pointer: coarse) {
+          .touch-controls {
+            display: block;
+          }
+        }
+
+        /* pads hidden during start screen */
+        .touch-controls.pads-hidden .touch-cluster {
+          display: none;
+        }
+
+        .touch-btn {
+          pointer-events: auto;
+          touch-action: none;
+          width: 64px;
+          height: 64px;
+          border-radius: 10px;
+          border: 1px solid rgba(255, 255, 255, 0.35);
+          background: rgba(20, 20, 20, 0.4);
+          color: rgba(255, 255, 255, 0.85);
+          font-family: monospace;
+          font-size: 18px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          -webkit-tap-highlight-color: transparent;
+        }
+        .touch-btn:active {
+          background: rgba(255, 255, 255, 0.25);
+        }
+        .touch-corner-tl,
+        .touch-corner-tr-group .touch-btn {
+          font-size: 16px;
+        }
+        .touch-pad .touch-btn,
+        .touch-pair .touch-btn {
+          font-size: 19px;
+        }
+        .touch-btn-round {
+          border-radius: 50%;
+        }
+        .touch-corner-tl {
+          position: absolute;
+          top: 16px;
+          left: 16px;
+        }
+        .touch-corner-tr-group {
+          position: absolute;
+          top: 16px;
+          right: 16px;
+          display: flex;
+          flex-direction: column;
+          align-items: flex-end;
+          gap: 8px;
+        }
+
+        .touch-cluster {
+          position: absolute;
+          bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 10px;
+        }
+        .touch-cluster-left {
+          left: 16px;
+        }
+        .touch-cluster-right {
+          right: 16px;
+        }
+
+        .touch-pair {
+          display: flex;
+          gap: 84px;
+        }
+
+        .touch-pad {
+          display: grid;
+          grid-template-columns: repeat(3, 64px);
+          grid-template-rows: repeat(3, 64px);
+          gap: 8px;
+        }
+        .pad-up    { grid-column: 2; grid-row: 1; }
+        .pad-left  { grid-column: 1; grid-row: 2; }
+        .pad-right { grid-column: 3; grid-row: 2; }
+        .pad-down  { grid-column: 2; grid-row: 3; }
+
+        /* Portrait only: non-fullscreen (bigger controls),
+           fullscreen is tighter (shrink pad) */
+        @media (hover: none) and (pointer: coarse) and (orientation: portrait) {
+          html:not(:fullscreen) .touch-btn {
+            width: 70px;
+            height: 70px;
+          }
+          html:not(:fullscreen) .touch-pad {
+            grid-template-columns: repeat(3, 70px);
+            grid-template-rows: repeat(3, 70px);
+          }
+          html:not(:fullscreen) .touch-corner-tl,
+          html:not(:fullscreen) .touch-corner-tr-group .touch-btn {
+            font-size: 17px;
+          }
+          html:not(:fullscreen) .touch-pad .touch-btn,
+          html:not(:fullscreen) .touch-pair .touch-btn {
+            font-size: 20px;
+          }
+
+          html:fullscreen .touch-pad {
+            grid-template-columns: repeat(3, 56px);
+            grid-template-rows: repeat(3, 56px);
+            gap: 6px;
+          }
+          html:fullscreen .touch-pair {
+            gap: 70px;
+          }
+          html:fullscreen .touch-pad .touch-btn,
+          html:fullscreen .touch-pair .touch-btn {
+            width: 56px;
+            height: 56px;
+            font-size: 17px;
+          }
+        }
+
+        /* Smaller sizes in landscape mode */
+        @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
+          .touch-btn {
+            width: 44px;
+            height: 44px;
+            font-size: 13px;
+            border-radius: 8px;
+          }
+          .touch-cluster {
+            bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+            gap: 6px;
+          }
+          .touch-cluster-left { left: 10px; }
+          .touch-cluster-right { right: 10px; }
+          .touch-pair { gap: 56px; }
+          .touch-pad {
+            grid-template-columns: repeat(3, 44px);
+            grid-template-rows: repeat(3, 44px);
+            gap: 6px;
+          }
+          .touch-corner-tl, .touch-corner-tr-group { top: 8px; }
+          .touch-corner-tl { left: 8px; }
+          .touch-corner-tr-group { right: 8px; gap: 6px; }
+          .touch-corner-tl,
+          .touch-corner-tr-group .touch-btn {
+            font-size: 11px;
+          }
+          .touch-pad .touch-btn,
+          .touch-pair .touch-btn {
+            font-size: 14px;
+          }
+        }
+      </style>
+      <title>Docking Simulator | CG 2026</title>
+      <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #000;
+        }
+        #my_Canvas {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+        }
+    </style>
+   </head>
+<body>
+
+<div class="simulation-container">
+   <canvas id="myCanvas"></canvas>
+   <canvas id="hudCanvas"></canvas>
+
+   <div id="touchControls" class="touch-controls">
+      <button class="touch-btn touch-btn-round touch-corner-tl" data-key="keyo">Toggle Hatch</button>
+      <div class="touch-corner-tr-group">
+         <button class="touch-btn touch-btn-round" data-key="keyc">Change Camera</button>
+         <button class="touch-btn touch-btn-round" id="btn-fullscreen">Full Screen</button>
+      </div>
+
+      <div class="touch-cluster touch-cluster-left">
+         <div class="touch-pair">
+            <button class="touch-btn" data-key="keyq">▼▼</button>
+            <button class="touch-btn" data-key="keye">▲▲</button>
+         </div>
+         <div class="touch-pad">
+            <button class="touch-btn pad-up" data-key="keyw">▲</button>
+            <button class="touch-btn pad-left" data-key="keya">◀</button>
+            <button class="touch-btn pad-right" data-key="keyd">▶</button>
+            <button class="touch-btn pad-down" data-key="keys">▼</button>
+         </div>
+      </div>
+
+      <div class="touch-cluster touch-cluster-right">
+         <div class="touch-pair">
+            <button class="touch-btn" data-key="arrowleft">↺</button>
+            <button class="touch-btn" data-key="arrowright">↻</button>
+         </div>
+         <div class="touch-pad">
+            <button class="touch-btn pad-up" data-key="numpad8">▲</button>
+            <button class="touch-btn pad-left" data-key="numpad4">◀</button>
+            <button class="touch-btn pad-right" data-key="numpad6">▶</button>
+            <button class="touch-btn pad-down" data-key="numpad2">▼</button>
+         </div>
+      </div>
+   </div>
+</div>
+
+<script id="skybox-vertex" type="x-shader/x-vertex">
+attribute vec3 a_position;
+uniform mat4 u_viewProjection;
+varying vec3 v_texCoord;
+
+void main() {
+  v_texCoord = a_position;
+  vec4 pos = u_viewProjection * vec4(a_position, 1.0);
+  gl_Position = pos.xyww; 
+}
+</script>
+
+<script id="skybox-fragment" type="x-shader/x-fragment">
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+  precision highp float;
+#else
+  precision mediump float;
+#endif
+varying vec3 v_texCoord;
+uniform sampler2D u_skyTexture;
+
+void main() {
+  vec3 dir = normalize(v_texCoord);
+  float pi = 3.14159265;
+  float u = 0.5 + atan(dir.z, dir.x) / (2.0 * pi);
+  float v = 0.5 - asin(dir.y) / pi;
+  gl_FragColor = texture2D(u_skyTexture, vec2(u, v));
+}
+</script>
+
+<script id="vertex-shader" type="not-javascript">
+attribute vec3 position;
+attribute vec2 a_texCoord;
+attribute vec3 a_normal;
+uniform mat4 Pmatrix; 
+uniform mat4 Vmatrix;
+uniform mat4 Mmatrix;
+uniform mat4 u_normalMatrix;
+varying vec3 v_normal;
+varying vec2 v_texCoord;
+
+void main(void) {
+  gl_Position = Pmatrix * Vmatrix * Mmatrix * vec4(position, 1.);
+  v_normal = mat3(u_normalMatrix) * a_normal;
+  v_texCoord = a_texCoord;
+}
+</script>
+
+<script id="fragment-shader" type="not-javascript">
+precision mediump float;
+uniform vec3 u_color;
+uniform sampler2D u_texture;
+uniform bool u_useTexture;
+varying vec2 v_texCoord;
+varying vec3 v_normal;
+uniform vec3 u_lightDirection;
+const float u_ambient = 0.15;
+
+void main(void) {
+  vec3 normal = normalize(v_normal);
+  float diffuse = max(dot(normal, u_lightDirection), 0.0);
+  float lightAmount = u_ambient + diffuse;
+
+  if(u_useTexture) {
+    vec4 texColor = texture2D(u_texture, v_texCoord);
+    gl_FragColor = vec4(
+      texColor.rgb * lightAmount,
+      texColor.a
+    );
+  } else {
+    gl_FragColor = vec4(u_color * lightAmount,
+      1.);
+  }
+}
+</script>
+
+<script type="text/javascript" src="resources/webgl-utils.js"></script>
+<script type="text/javascript" src="resources/glm_utils.js"></script>
+<script type="text/javascript" src="resources/mesh_utils.js"></script>
+<script type="text/javascript" src="resources/m4.js"></script>
+<script type="text/javascript" src="docking_simulator.js"></script>
+</body>
+</html>  
